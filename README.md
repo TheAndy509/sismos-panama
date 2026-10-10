@@ -1,6 +1,6 @@
 # Sismos Panamá
 
-Monitor de sismos de Panamá. Cada 5 minutos revisa la página del [Instituto de Geociencias de la Universidad de Panamá](https://sismosgeociencias.up.ac.pa/) y, por cada sismo nuevo:
+Monitor de sismos de Panamá. Cada minuto revisa la página del [Instituto de Geociencias de la Universidad de Panamá](https://sismosgeociencias.up.ac.pa/) y, por cada sismo nuevo:
 
 - envía una notificación al celular con [ntfy](https://ntfy.sh);
 - hace que Alexa lo anuncie en voz alta con [Voice Monkey](https://voicemonkey.io): lugar, magnitud, profundidad, hora y si es preliminar o revisado;
@@ -47,10 +47,15 @@ VM_TOKEN=tu-token
 VM_DEVICE=tu-device-id
 ```
 
-### Cron (cada 5 minutos)
+### Cron (cada minuto)
 
 ```
-*/5 * * * * set -a; . /etc/sismos.env; python3 /opt/sismos-panama/sismos.py >> /var/log/sismos.log 2>&1
+* * * * * flock -n /run/sismos.lock sh -c "set -a; . /etc/sismos.env; python3 /opt/sismos-panama/sismos.py" >> /var/log/sismos.log 2>&1
+```
+
+`flock -n` evita que dos revisiones se encimen si el sitio tarda en responder (el script espera hasta 30 s).
+
+```
 ```
 
 ### Servir el mapa
@@ -68,15 +73,15 @@ DynamicUser=yes
 WantedBy=multi-user.target
 ```
 
-La página se recarga sola cada 5 minutos.
+La página se recarga sola cada minuto.
 
 ## Decisiones y límites conocidos
 
-- **Por qué un script y no Claude:** revisar cada 5 minutos con un agente serían 288 ejecuciones al día; el script es gratis y corre solo.
+- **Por qué un script y no Claude:** revisar cada minuto con un agente serían 1440 ejecuciones al día; el script es gratis y corre solo.
 - **Lectura de la página:** los datos salen de los enlaces `ultimosismo.html?lt=…&ln=…&m=…`. Si la UP cambia el formato de su página, el script termina con un error y deja de avisar.
 - **Sismos repetidos:** al revisar un sismo, la fuente puede mover la hora unos segundos (se observó 11:31:42 → 11:31:41). Un sismo con hora a ±90 s de uno ya visto se trata como el mismo.
 - **Revisiones:** cuando un sismo pasa de PRELIMINAR a REVISADO llega otro aviso, con la magnitud anterior si cambió ("Sismo revisado, magnitud 4.4, antes 4.2, …"). `vistos.json` guarda el estado y la magnitud de cada sismo de los últimos 30 días.
-- **Tope de avisos:** como máximo 5 sismos nuevos y 5 revisiones por ronda (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
+- **Tope de avisos:** como máximo 5 sismos nuevos y 5 revisiones por minuto (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
 - **Provincia:** casi todos los epicentros caen en el mar, así que cada sismo se asigna a la provincia de la ciudad que la fuente usa como referencia ("…de Tonosí" → Los Santos). Las ciudades que no estén en la tabla `TOWN` de `plantilla.html` salen como "Otra".
 - **Límites de provincias:** son los de Natural Earth, que no separa Panamá Oeste.
 - **Prioridad de los avisos:** M ≥ 5 llega con prioridad `urgent` en ntfy (suena aunque el celular esté en silencio), M ≥ 4 `high`.
