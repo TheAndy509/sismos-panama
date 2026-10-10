@@ -75,7 +75,8 @@ La página se recarga sola cada 5 minutos.
 - **Por qué un script y no Claude:** revisar cada 5 minutos con un agente serían 288 ejecuciones al día; el script es gratis y corre solo.
 - **Lectura de la página:** los datos salen de los enlaces `ultimosismo.html?lt=…&ln=…&m=…`. Si la UP cambia el formato de su página, el script termina con un error y deja de avisar.
 - **Sismos repetidos:** al revisar un sismo, la fuente puede mover la hora unos segundos (se observó 11:31:42 → 11:31:41). Un sismo con hora a ±90 s de uno ya visto se trata como el mismo.
-- **Tope de avisos:** como máximo 5 avisos por revisión (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
+- **Revisiones:** cuando un sismo pasa de PRELIMINAR a REVISADO llega otro aviso, con la magnitud anterior si cambió ("Sismo revisado, magnitud 4.4, antes 4.2, …"). `vistos.json` guarda el estado y la magnitud de cada sismo de los últimos 30 días.
+- **Tope de avisos:** como máximo 5 sismos nuevos y 5 revisiones por ronda (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
 - **Provincia:** casi todos los epicentros caen en el mar, así que cada sismo se asigna a la provincia de la ciudad que la fuente usa como referencia ("…de Tonosí" → Los Santos). Las ciudades que no estén en la tabla `TOWN` de `plantilla.html` salen como "Otra".
 - **Límites de provincias:** son los de Natural Earth, que no separa Panamá Oeste.
 - **Prioridad de los avisos:** M ≥ 5 llega con prioridad `urgent` en ntfy (suena aunque el celular esté en silencio), M ≥ 4 `high`.
@@ -89,4 +90,5 @@ La página se recarga sola cada 5 minutos.
 - [x] Tokens en `/etc/sismos.env` del CT 101
 - [x] Aviso real probado: celular (ntfy) y Alexa (Voice Monkey v3) (10 oct 2026)
 - [ ] Comprobar el mapa desde fuera de casa vía Tailscale (el host ya anuncia la LAN)
-- [ ] Opcional: avisar también cuando un sismo pasa de preliminar a revisado
+- [x] Avisar también cuando un sismo pasa de preliminar a revisado (10 oct 2026)
+- [ ] Rutina de Alexa: cambiar la acción `open Voice Monkey` por *Skills → Voice Monkey* (con el Echo en español decía "no tengo claro cómo ayudarte con eso")

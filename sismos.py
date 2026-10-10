@@ -44,17 +44,26 @@ def seg(k):
 
 # ponytail: al revisar un sismo la fuente puede mover la hora unos segundos; ±90 s se trata como el mismo.
 # Dos sismos reales a menos de 90 s se fusionan (raro); comparar también lat/lon si pasa.
-def es_nuevo(e, vistos):
+def buscar(e, vistos):
     t = seg(key(e))
-    return all(abs(t - seg(v)) > 90 for v in vistos)
+    return next((v for v in vistos if abs(t - seg(v)) <= 90), None)
 
 
-def texto(e):
+def es_nuevo(e, vistos):
+    return buscar(e, vistos) is None
+
+
+def texto(e, antes=None):
     hora = re.sub(r":\d\d(AM|PM)$", r" \1", e["h"]).replace("AM", "a. m.").replace("PM", "p. m.")
     prof = e["d"].replace("km", " kilómetros")
     lugar = e["r"].replace("km", " kilómetros")
-    return (f"Nuevo sismo de magnitud {e['m']:.1f}, {lugar}. Profundidad {prof}. "
-            f"Hora {hora} Estado {e['e'].lower()}.")
+    if antes is None:
+        inicio = f"Nuevo sismo de magnitud {e['m']:.1f}"
+    elif antes == e["m"]:
+        inicio = f"Sismo revisado, magnitud {e['m']:.1f} confirmada"
+    else:
+        inicio = f"Sismo revisado, magnitud {e['m']:.1f}, antes {antes:.1f}"
+    return f"{inicio}, {lugar}. Profundidad {prof}. Hora {hora} Estado {e['e'].lower()}."
 
 
 def get(url, data=None, headers={}):
@@ -63,14 +72,14 @@ def get(url, data=None, headers={}):
         return r.read()
 
 
-def avisar(e):
-    msg = texto(e)
+def avisar(e, antes=None):
+    msg = texto(e, antes)
     print(msg)
     if t := os.environ.get("NTFY_TOPIC"):
         mapa = f"https://www.google.com/maps?q={e['lat']},{e['lon']}"
         try:
             get(f"https://ntfy.sh/{t}", msg.encode(), {
-                "Title": f"Sismo M{e['m']:.1f} - {e['e']}",
+                "Title": f"Sismo M{e['m']:.1f} - {e['e']}" if antes is None else f"Sismo revisado M{e['m']:.1f} (antes M{antes:.1f})",
                 "Priority": "urgent" if e["m"] >= 5 else "high" if e["m"] >= 4 else "default",
                 "Tags": "rotating_light" if e["m"] >= 5 else "warning",
                 "Click": mapa})
@@ -104,17 +113,39 @@ def main():
         sys.exit("No se encontraron sismos en la página (¿cambió el formato?)")
     estado = DIR / "vistos.json"
     primera = not estado.exists()
-    vistos = set() if primera else set(json.loads(estado.read_text()))
-    nuevos = [e for e in eventos if es_nuevo(e, vistos)]
+    vistos = {} if primera else json.loads(estado.read_text())
+    if isinstance(vistos, list):  # formato viejo: solo claves, sin estado
+        vistos = dict.fromkeys(vistos)
+    nuevos, revisados = cambios(eventos, vistos)
     if primera:
         print(f"Primera ejecución: {len(eventos)} sismos marcados como vistos, sin avisar.")
     else:
-        for e in sorted(nuevos, key=lambda e: e["m"], reverse=True)[:5]:  # ponytail: tope de 5 avisos por ronda para no saturar a Alexa
+        # ponytail: tope de 5 avisos por tipo y ronda para no saturar a Alexa en un enjambre
+        for e in sorted(nuevos, key=lambda e: e["m"], reverse=True)[:5]:
             avisar(e)
-        if len(nuevos) > 5:
-            print(f"+{len(nuevos) - 5} sismos más sin aviso")
-    estado.write_text(json.dumps(sorted(vistos | {key(e) for e in eventos})))
+        for e, antes in sorted(revisados, key=lambda r: r[0]["m"], reverse=True)[:5]:
+            avisar(e, antes)
+        for n, lista in (("sismos nuevos", nuevos), ("revisiones", revisados)):
+            if len(lista) > 5:
+                print(f"+{len(lista) - 5} {n} más sin aviso")
+    limite = datetime.now(TZ).timestamp() - 30 * 86400
+    estado.write_text(json.dumps({k: v for k, v in sorted(vistos.items()) if seg(k) > limite}))
     mapa(eventos, datetime.now(TZ))
+
+
+def cambios(eventos, vistos):
+    """Devuelve (nuevos, [(revisado, magnitud_antes)]) y actualiza `vistos` en el sitio."""
+    nuevos, revisados = [], []
+    for e in eventos:
+        k = buscar(e, vistos)
+        if k is None:
+            nuevos.append(e)
+        else:
+            v = vistos.pop(k)
+            if v and v["e"] == "PRELIMINAR" and e["e"] == "REVISADO":
+                revisados.append((e, v["m"]))
+        vistos[key(e)] = {"e": e["e"], "m": e["m"]}
+    return nuevos, revisados
 
 
 def test():
@@ -126,6 +157,13 @@ def test():
                             "Hora 11:31 p. m. Estado preliminar."), texto(ev[0])
     assert not es_nuevo({**ev[0], "h": "11:31:41PM"}, {"2026-10-09 11:31:42PM"})
     assert es_nuevo({**ev[0], "h": "11:40:00PM"}, {"2026-10-09 11:31:42PM"})
+    v = {"2026-10-09 11:31:42PM": {"e": "PRELIMINAR", "m": 4.2}}
+    rev = {**ev[0], "h": "11:31:41PM", "e": "REVISADO", "m": 4.4}
+    assert cambios([rev], v) == ([], [(rev, 4.2)]) and v == {"2026-10-09 11:31:41PM": {"e": "REVISADO", "m": 4.4}}
+    assert cambios([rev], v) == ([], [])  # ya revisado: no avisa otra vez
+    assert cambios([rev], {"2026-10-09 11:31:42PM": None}) == ([], [])  # formato viejo: no avisa
+    assert texto(rev, 4.2).startswith("Sismo revisado, magnitud 4.4, antes 4.2, Panamá a 41")
+    assert texto(rev, 4.4).startswith("Sismo revisado, magnitud 4.4 confirmada,")
     print("ok")
 
 
