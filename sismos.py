@@ -7,7 +7,7 @@ Variables de entorno:
   VM_DEVICE    id del speaker en Voice Monkey.
   SISMOS_DIR   carpeta de estado y salida (por defecto, la del script).
 """
-import json, os, re, sys, urllib.parse, urllib.request
+import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -93,6 +93,24 @@ def avisar(e, antes=None):
             print("Voice Monkey falló:", x, file=sys.stderr)
 
 
+# La página pesa ~500 KB; con ETag solo se descarga si cambió (si no, el servidor responde 304, casi 0 bytes).
+def pagina():
+    cache, etag = DIR / "pagina.html", DIR / "etag.txt"
+    h = {"User-Agent": "sismos-panama/1"}
+    if cache.exists() and etag.exists():
+        h["If-None-Match"] = etag.read_text()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(URL, headers=h), timeout=30) as r:
+            html = r.read().decode("utf-8", "replace")
+            cache.write_text(html, encoding="utf-8")
+            etag.write_text(r.headers.get("ETag", ""))
+            return html
+    except urllib.error.HTTPError as x:
+        if x.code == 304:
+            return cache.read_text(encoding="utf-8")
+        raise
+
+
 def mapa(eventos, ahora):
     hoy = ahora.strftime("%Y-%m-%d")
     q = [{k: v for k, v in e.items() if k != "f"} for e in eventos if e["f"] == hoy]
@@ -108,7 +126,7 @@ def mapa(eventos, ahora):
 
 
 def main():
-    eventos = parse(get(URL).decode("utf-8", "replace"))
+    eventos = parse(pagina())
     if not eventos:
         sys.exit("No se encontraron sismos en la página (¿cambió el formato?)")
     estado = DIR / "vistos.json"
