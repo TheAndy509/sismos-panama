@@ -91,4 +91,4 @@ La página se recarga sola cada 5 minutos.
 - [x] Aviso real probado: celular (ntfy) y Alexa (Voice Monkey v3) (10 oct 2026)
 - [ ] Comprobar el mapa desde fuera de casa vía Tailscale (el host ya anuncia la LAN)
 - [x] Avisar también cuando un sismo pasa de preliminar a revisado (10 oct 2026)
-- [ ] Rutina de Alexa: cambiar la acción `open Voice Monkey` por *Skills → Voice Monkey* (con el Echo en español decía "no tengo claro cómo ayudarte con eso")
+- [x] Rutina de Alexa: cambiar la acción `open Voice Monkey` por *Skills → Voice Monkey* (con el Echo en español decía "no tengo claro cómo ayudarte con eso")
