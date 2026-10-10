@@ -1,0 +1,87 @@
+# Sismos Panamá
+
+Monitor de sismos de Panamá. Cada 5 minutos revisa la página del [Instituto de Geociencias de la Universidad de Panamá](https://sismosgeociencias.up.ac.pa/) y, por cada sismo nuevo:
+
+- envía una notificación al celular con [ntfy](https://ntfy.sh);
+- hace que Alexa lo anuncie en voz alta con [Voice Monkey](https://voicemonkey.io): lugar, magnitud, profundidad, hora y si es preliminar o revisado;
+- regenera un mapa web interactivo con los sismos del día, dividido por provincias, con gráficas de los más fuertes, de la magnitud a lo largo del día y de la profundidad.
+
+Ejemplo de aviso:
+
+> Nuevo sismo de magnitud 4.2, Panamá a 41 kilómetros al sur de Santiago. Profundidad 5 kilómetros. Hora 11:31 p. m. Estado preliminar.
+
+Solo usa la biblioteca estándar de Python (3.9 o más reciente), sin dependencias.
+
+## Archivos
+
+| Archivo | Qué es |
+|---|---|
+| `sismos.py` | El script: lee la página, detecta sismos nuevos, avisa y genera el mapa |
+| `plantilla.html` | Plantilla del mapa (Leaflet, con los límites de provincias de Natural Earth ya incluidos) |
+| `vistos.json` | *(se genera, no se versiona)* Sismos ya avisados |
+| `web/index.html` | *(se genera, no se versiona)* El mapa listo para servir |
+
+## Uso
+
+```bash
+python3 sismos.py --test   # autoprueba, debe imprimir "ok"
+python3 sismos.py          # una revisión
+```
+
+En la primera ejecución marca todos los sismos actuales como vistos sin avisar, para que no lleguen decenas de alertas de golpe.
+
+Configuración por variables de entorno:
+
+| Variable | Para qué |
+|---|---|
+| `NTFY_TOPIC` | Tema de ntfy.sh al que está suscrito el celular. Si está vacío, no se envía nada |
+| `VM_TOKEN` | Token de Voice Monkey. Si está vacío, Alexa no habla |
+| `VM_DEVICE` | ID del dispositivo Speaker en Voice Monkey |
+| `SISMOS_DIR` | Carpeta de estado y salida (por defecto, la del script) |
+
+Los tokens nunca se suben al repo: van en el crontab del servidor.
+
+### Cron (cada 5 minutos)
+
+```
+NTFY_TOPIC=tu-tema
+VM_TOKEN=tu-token
+VM_DEVICE=tu-device-id
+*/5 * * * * python3 /opt/sismos-panama/sismos.py >> /var/log/sismos.log 2>&1
+```
+
+### Servir el mapa
+
+```ini
+# /etc/systemd/system/sismos-web.service
+[Unit]
+Description=Mapa de sismos
+After=network.target
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 8080 -d /opt/sismos-panama/web
+Restart=always
+[Install]
+WantedBy=multi-user.target
+```
+
+La página se recarga sola cada 5 minutos.
+
+## Decisiones y límites conocidos
+
+- **Por qué un script y no Claude:** revisar cada 5 minutos con un agente serían 288 ejecuciones al día; el script es gratis y corre solo.
+- **Lectura de la página:** los datos salen de los enlaces `ultimosismo.html?lt=…&ln=…&m=…`. Si la UP cambia el formato de su página, el script termina con un error y deja de avisar.
+- **Sismos repetidos:** al revisar un sismo, la fuente puede mover la hora unos segundos (se observó 11:31:42 → 11:31:41). Un sismo con hora a ±90 s de uno ya visto se trata como el mismo.
+- **Tope de avisos:** como máximo 5 avisos por revisión (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
+- **Provincia:** casi todos los epicentros caen en el mar, así que cada sismo se asigna a la provincia de la ciudad que la fuente usa como referencia ("…de Tonosí" → Los Santos). Las ciudades que no estén en la tabla `TOWN` de `plantilla.html` salen como "Otra".
+- **Límites de provincias:** son los de Natural Earth, que no separa Panamá Oeste.
+- **Prioridad de los avisos:** M ≥ 5 llega con prioridad `urgent` en ntfy (suena aunque el celular esté en silencio), M ≥ 4 `high`.
+
+## Estado
+
+- [x] Script y mapa funcionando y probados contra el sitio real (9 oct 2026)
+- [x] Voice Monkey vinculado con Alexa; app ntfy instalada
+- [ ] Llave SSH de la PC al Proxmox (`ssh-keygen` + `ssh-copy-id root@192.168.1.44`)
+- [ ] Crear un contenedor LXC Debian 12 en Proxmox (1 núcleo, 512 MB, 4 GB de disco), copiar el script y configurar cron y el servicio web
+- [ ] Probar el aviso real al celular y a Alexa
+- [ ] Ver el mapa desde fuera de casa vía Tailscale
+- [ ] Opcional: avisar también cuando un sismo pasa de preliminar a revisado
