@@ -83,10 +83,10 @@ La página se recarga sola cada 5 minutos.
 ## Estado
 
 - [x] Script y mapa funcionando y probados contra el sitio real (9 oct 2026)
-- [x] Voice Monkey vinculado con Alexa; app ntfy instalada
+- [x] Voice Monkey v3 vinculado con Alexa (Speaker `sismos`); app ntfy instalada
 - [x] Llave SSH de la PC al Proxmox (10 oct 2026)
 - [x] Desplegado en el CT 101 `sismos` de Proxmox (Debian 13, `192.168.1.51`): cron y mapa en `http://192.168.1.51:8080`. Detalle en el repo homelab-proxmox, fase 7
-- [ ] Poner los tokens en `/etc/sismos.env` del CT 101
-- [ ] Probar el aviso real al celular y a Alexa
+- [x] Tokens en `/etc/sismos.env` del CT 101
+- [x] Aviso real probado: celular (ntfy) y Alexa (Voice Monkey v3) (10 oct 2026)
 - [ ] Comprobar el mapa desde fuera de casa vía Tailscale (el host ya anuncia la LAN)
 - [ ] Opcional: avisar también cuando un sismo pasa de preliminar a revisado
