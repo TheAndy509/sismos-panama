@@ -39,15 +39,18 @@ Configuración por variables de entorno:
 | `VM_DEVICE` | ID del dispositivo Speaker en Voice Monkey |
 | `SISMOS_DIR` | Carpeta de estado y salida (por defecto, la del script) |
 
-Los tokens nunca se suben al repo: van en el crontab del servidor.
-
-### Cron (cada 5 minutos)
+Los tokens nunca se suben al repo. En el servidor van en `/etc/sismos.env` (permisos `600`):
 
 ```
 NTFY_TOPIC=tu-tema
 VM_TOKEN=tu-token
 VM_DEVICE=tu-device-id
-*/5 * * * * python3 /opt/sismos-panama/sismos.py >> /var/log/sismos.log 2>&1
+```
+
+### Cron (cada 5 minutos)
+
+```
+*/5 * * * * set -a; . /etc/sismos.env; python3 /opt/sismos-panama/sismos.py >> /var/log/sismos.log 2>&1
 ```
 
 ### Servir el mapa
@@ -60,6 +63,7 @@ After=network.target
 [Service]
 ExecStart=/usr/bin/python3 -m http.server 8080 -d /opt/sismos-panama/web
 Restart=always
+DynamicUser=yes
 [Install]
 WantedBy=multi-user.target
 ```
@@ -80,8 +84,9 @@ La página se recarga sola cada 5 minutos.
 
 - [x] Script y mapa funcionando y probados contra el sitio real (9 oct 2026)
 - [x] Voice Monkey vinculado con Alexa; app ntfy instalada
-- [ ] Llave SSH de la PC al Proxmox (`ssh-keygen` + `ssh-copy-id root@192.168.1.44`)
-- [ ] Crear un contenedor LXC Debian 12 en Proxmox (1 núcleo, 512 MB, 4 GB de disco), copiar el script y configurar cron y el servicio web
+- [x] Llave SSH de la PC al Proxmox (10 oct 2026)
+- [x] Desplegado en el CT 101 `sismos` de Proxmox (Debian 13, `192.168.1.51`): cron y mapa en `http://192.168.1.51:8080`. Detalle en el repo homelab-proxmox, fase 7
+- [ ] Poner los tokens en `/etc/sismos.env` del CT 101
 - [ ] Probar el aviso real al celular y a Alexa
-- [ ] Ver el mapa desde fuera de casa vía Tailscale
+- [ ] Comprobar el mapa desde fuera de casa vía Tailscale (el host ya anuncia la LAN)
 - [ ] Opcional: avisar también cuando un sismo pasa de preliminar a revisado
