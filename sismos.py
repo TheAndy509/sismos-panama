@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 URL = "https://sismosgeociencias.up.ac.pa/"
 DIR = Path(os.environ.get("SISMOS_DIR") or Path(__file__).parent)
 TZ = ZoneInfo("America/Panama")
+MIN_MAG = 5.0  # solo se avisa (celular y Alexa) desde esta magnitud
 MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 
 
@@ -70,6 +71,11 @@ def get(url, data=None, headers={}):
     req = urllib.request.Request(url, data=data, headers={"User-Agent": "sismos-panama/1", **headers})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
+
+
+# Una revisión también avisa si antes llegaba al mínimo (p. ej. 5.1 → 4.8), para corregir el aviso anterior.
+def importa(e, antes=None):
+    return e["m"] >= MIN_MAG or (antes or 0) >= MIN_MAG
 
 
 def avisar(e, antes=None):
@@ -135,6 +141,8 @@ def main():
     if isinstance(vistos, list):  # formato viejo: solo claves, sin estado
         vistos = dict.fromkeys(vistos)
     nuevos, revisados = cambios(eventos, vistos)
+    nuevos = [e for e in nuevos if importa(e)]
+    revisados = [(e, a) for e, a in revisados if importa(e, a)]
     if primera:
         print(f"Primera ejecución: {len(eventos)} sismos marcados como vistos, sin avisar.")
     else:
@@ -182,6 +190,7 @@ def test():
     assert cambios([rev], {"2026-10-09 11:31:42PM": None}) == ([], [])  # formato viejo: no avisa
     assert texto(rev, 4.2).startswith("Sismo revisado, magnitud 4.4, antes 4.2, Panamá a 41")
     assert texto(rev, 4.4).startswith("Sismo revisado, magnitud 4.4 confirmada,")
+    assert importa({"m": 5.0}) and not importa({"m": 4.9}) and importa({"m": 4.8}, 5.1) and not importa({"m": 4.4}, 4.2)
     print("ok")
 
 
