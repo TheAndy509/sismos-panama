@@ -168,7 +168,8 @@ def cambios(eventos, vistos):
             nuevos.append(e)
         else:
             v = vistos.pop(k)
-            if v and v["e"] == "PRELIMINAR" and e["e"] == "REVISADO":
+            # También avisa si la magnitud cruza MIN_MAG sin cambiar de estado (p. ej. preliminar 4.8 → 5.0).
+            if v and (v["e"] == "PRELIMINAR" and e["e"] == "REVISADO" or (v["m"] >= MIN_MAG) != (e["m"] >= MIN_MAG)):
                 revisados.append((e, v["m"]))
         vistos[key(e)] = {"e": e["e"], "m": e["m"]}
     return nuevos, revisados
@@ -190,6 +191,9 @@ def test():
     assert cambios([rev], {"2026-10-09 11:31:42PM": None}) == ([], [])  # formato viejo: no avisa
     assert texto(rev, 4.2).startswith("Sismo revisado, magnitud 4.4, antes 4.2, Panamá a 41")
     assert texto(rev, 4.4).startswith("Sismo revisado, magnitud 4.4 confirmada,")
+    sube = {**ev[0], "m": 5.0}
+    assert cambios([sube], {"2026-10-09 11:31:42PM": {"e": "PRELIMINAR", "m": 4.2}}) == ([], [(sube, 4.2)])
+    assert cambios([sube], {"2026-10-09 11:31:42PM": {"e": "PRELIMINAR", "m": 5.1}}) == ([], [])  # 5.1 → 5.0: no repite
     assert importa({"m": 5.0}) and not importa({"m": 4.9}) and importa({"m": 4.8}, 5.1) and not importa({"m": 4.4}, 4.2)
     print("ok")
 
