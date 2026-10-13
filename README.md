@@ -80,10 +80,10 @@ La página se recarga sola cada minuto.
 - **Por qué un script y no Claude:** revisar cada minuto con un agente serían 1440 ejecuciones al día; el script es gratis y corre solo.
 - **Descarga con ETag:** la página pesa ~500 KB. El script guarda el `ETag` y pregunta con `If-None-Match`; si nada cambió el servidor responde 304 (0 bytes) y se usa la copia en `pagina.html`. Así revisar cada minuto casi no carga al servidor de la UP.
 - **Lectura de la página:** los datos salen de los enlaces `ultimosismo.html?lt=…&ln=…&m=…`. Si la UP cambia el formato de su página, el script termina con un error y deja de avisar.
-- **Sismos repetidos:** al revisar un sismo, la fuente puede mover la hora unos segundos (se observó 11:31:42 → 11:31:41). Un sismo con hora a ±90 s de uno ya visto se trata como el mismo.
-- **Revisiones:** cuando un sismo pasa de PRELIMINAR a REVISADO llega otro aviso, con la magnitud anterior si cambió ("Sismo revisado, magnitud 4.4, antes 4.2, …"). `vistos.json` guarda el estado y la magnitud de cada sismo de los últimos 30 días.
-- **Magnitud mínima:** solo se avisa (celular y Alexa) desde M 5.0 (`MIN_MAG` en `sismos.py`). Los demás sismos solo salen en el mapa. Una revisión también avisa si el sismo antes llegaba a 5 (p. ej. 5.1 → 4.8).
-- **Tope de avisos:** como máximo 5 sismos nuevos y 5 revisiones por minuto (los más fuertes), para que Alexa no hable sin parar durante un enjambre.
+- **Sismos repetidos:** al revisar un sismo, la fuente puede mover la hora unos segundos (se observó 11:31:42 → 11:31:41). Un sismo con hora a ±90 s de uno ya visto se trata como el mismo; primero se emparejan las horas exactas y cada sismo visto se empareja con uno solo, para que dos sismos seguidos no se confundan.
+- **Revisiones:** solo se avisa la primera vez que aparece un sismo (normalmente PRELIMINAR); el paso a REVISADO no avisa. `vistos.json` guarda las claves de los sismos de los últimos 30 días.
+- **Magnitud mínima:** solo se avisa (celular y Alexa) desde M 5.0 (`MIN_MAG` en `sismos.py`). Los demás sismos solo salen en el mapa.
+- **Tope de avisos:** como máximo 5 sismos nuevos por minuto (los más fuertes), para no agotar el límite de ntfy.sh ni que Alexa hable sin parar durante un enjambre.
 - **Provincia:** casi todos los epicentros caen en el mar, así que cada sismo se asigna a la provincia de la ciudad que la fuente usa como referencia ("…de Tonosí" → Los Santos). Las ciudades que no estén en la tabla `TOWN` de `plantilla.html` salen como "Otra".
 - **Límites de provincias:** son los de Natural Earth, que no separa Panamá Oeste.
 - **Prioridad de los avisos:** M ≥ 5 llega con prioridad `urgent` en ntfy (suena aunque el celular esté en silencio), M ≥ 4 `high`.
